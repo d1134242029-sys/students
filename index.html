@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>大專生個人預算管理系統 - 專題 Prototype</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #4361ee;
+            --success: #2ec4b6;
+            --danger: #f72585;
+            --warning: #ff9f43;
+            --bg: #f5f7fb;
+            --card: #ffffff;
+            --text: #2b2d42;
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background-color: var(--bg);
+            margin: 0;
+            padding: 0;
+            color: var(--text);
+        }
+
+        /* 頂部導覽列 */
+        header {
+            background-color: var(--card);
+            padding: 15px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .logo {
+            font-size: 20px;
+            font-weight: bold;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 30px auto;
+            padding: 0 20px;
+        }
+
+        /* 預算彈性調整區 */
+        .budget-setting-card {
+            background-color: var(--card);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            margin-bottom: 25px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+            border-top: 4px solid var(--primary);
+        }
+
+        .setting-inputs {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        /* 預算看板數據卡片 */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .dash-card {
+            background-color: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            border-left: 6px solid var(--primary);
+        }
+        .dash-card.remaining { border-left-color: #2ec4b6; }
+        .dash-card.spent { border-left-color: var(--danger); }
+
+        .dash-card h3 { margin: 0 0 8px 0; font-size: 14px; color: #666; }
+        .dash-card p { margin: 0; font-size: 32px; font-weight: bold; }
+
+        /* 主要佈局 */
+        .main-layout {
+            display: grid;
+            grid-template-columns: 1.6fr 1.1fr;
+            gap: 25px;
+        }
+
+        .panel {
+            background-color: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+            margin-bottom: 25px;
+        }
+
+        .panel h2 {
+            margin-top: 0;
+            font-size: 18px;
+            color: #333;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 12px;
+        }
+
+        /* 表單輸入樣式 */
+        .form-row {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1.2fr auto;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 13px; color: #666; font-weight: bold; }
+        .form-control {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 14px;
+            box-sizing: border-box;
+            width: 100%;
+        }
+
+        .btn {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .btn-success { background-color: #2ec4b6; }
+        
+        /* 刪除按鈕樣式 */
+        .btn-delete {
+            background-color: transparent;
+            color: var(--danger);
+            border: 1px solid var(--danger);
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+        .btn-delete:hover {
+            background-color: var(--danger);
+            color: white;
+        }
+
+        /* 進度條樣式 */
+        .progress-box { margin-bottom: 18px; }
+        .progress-info { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+        .progress-bg { background-color: #eee; height: 10px; border-radius: 5px; overflow: hidden; }
+        .progress-fill { height: 100%; background-color: var(--primary); width: 0%; transition: width 0.4s; }
+
+        /* 記帳流水明細表格 */
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #eee; font-size: 14px; }
+        th { background-color: #f8f9fa; color: #555; font-weight: bold; }
+        
+        .cat-tag { padding: 3px 8px; border-radius: 4px; font-size: 12px; color: white; font-weight: bold; }
+        .cat-food { background-color: var(--warning); }
+        .cat-learn { background-color: var(--primary); }
+        .cat-play { background-color: var(--danger); }
+        .cat-other { background-color: #6c757d; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">📈 大專生個人預算管理系統</div>
+        <div style="font-size: 14px; color:#666;">大三專題雛型展示 (Prototype)</div>
+    </header>
+
+    <div class="container">
+        
+        <div class="budget-setting-card">
+            <div>
+                <strong style="font-size: 16px;">⚙️ 預算目標與參數設定</strong>
+                <p style="margin: 5px 0 0 0; font-size: 13px; color:#888;">您可以自由輸入、修改每個月的預算額度</p>
+            </div>
+            <div class="setting-inputs">
+                <div class="form-group">
+                    <label>本月預算上限 ($)</label>
+                    <input type="number" id="setting-total-budget" class="form-control" value="6000" style="width: 150px;">
+                </div>
+                <button class="btn btn-success" onclick="updateBudgetSettings()">套用新預算</button>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <div class="dash-card">
+                <h3>本月總預算目標</h3>
+                <p>$<span id="txt-total">6,000</span></p>
+            </div>
+            <div class="dash-card remaining">
+                <h3>剩餘可用預算</h3>
+                <p>$<span id="txt-remaining">6,000</span></p>
+            </div>
+            <div class="dash-card spent">
+                <h3>累積總支出金額</h3>
+                <p>$<span id="txt-spent">0</span></p>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <div>
+                <div class="panel">
+                    <h2>✍️ 記一筆開銷 (新增日常消費)</h2>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>消費項目名稱</label>
+                            <input type="text" id="ins-title" class="form-control" placeholder="例如：早餐麥當勞、微積分課本">
+                        </div>
+                        <div class="form-group">
+                            <label>金額 ($)</label>
+                            <input type="number" id="ins-amount" class="form-control" placeholder="金額">
+                        </div>
+                        <div class="form-group">
+                            <label>分類標籤</label>
+                            <select id="ins-category" class="form-control">
+                                <option value="飲食費">🍔 飲食費</option>
+                                <option value="學習教育">📚 學習教育</option>
+                                <option value="娛樂休閒">🎉 娛樂休閒</option>
+                                <option value="其他雜支">💡 其他雜支</option>
+                            </select>
+                        </div>
+                        <button class="btn" onclick="addNewExpense()">新增記帳</button>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>📋 歷史消費流水帳明細</h2>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>消費日期</th>
+                                <th>項目名稱</th>
+                                <th>分類</th>
+                                <th>支出金額</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="expense-table-body">
+                            </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div>
+                <div class="panel">
+                    <h2>📊 分類預算動態警戒線</h2>
+                    
+                    <div class="progress-box">
+                        <div class="progress-info">
+                            <span>🍔 飲食費支出</span>
+                            <span id="info-food">$0</span>
+                        </div>
+                        <div class="progress-bg"><div id="bar-food" class="progress-fill" style="background-color: var(--warning);"></div></div>
+                    </div>
+
+                    <div class="progress-box">
+                        <div class="progress-info">
+                            <span>📚 學習教育支出</span>
+                            <span id="info-learn">$0</span>
+                        </div>
+                        <div class="progress-bg"><div id="bar-learn" class="progress-fill"></div></div>
+                    </div>
+
+                    <div class="progress-box">
+                        <div class="progress-info">
+                            <span>🎉 娛樂休閒支出</span>
+                            <span id="info-play">$0</span>
+                        </div>
+                        <div class="progress-bg"><div id="bar-play" class="progress-fill" style="background-color: var(--danger);"></div></div>
+                    </div>
+
+                    <div class="progress-box">
+                        <div class="progress-info">
+                            <span>💡 其他雜支支出</span>
+                            <span id="info-other">$0</span>
+                        </div>
+                        <div class="progress-bg"><div id="bar-other" class="progress-fill" style="background-color: #6c757d;"></div></div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h2>🍩 支出結構分析圖 (Chart.js)</h2>
+                    <canvas id="budgetPieChart" width="100" height="100"></canvas>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let totalBudget = 6000;
+        let totalSpent = 0;
+        let remainingBudget = totalBudget - totalSpent;
+        let categoryTotals = [0, 0, 0, 0];
+        let expenseList = [];
+        let pieChart = null;
+
+        window.onload = function() {
+            renderUI();
+            initChart();
+        };
+
+        function renderUI() {
+            remainingBudget = totalBudget - totalSpent;
+            document.getElementById('txt-total').innerText = totalBudget.toLocaleString();
+            document.getElementById('txt-remaining').innerText = remainingBudget.toLocaleString();
+            document.getElementById('txt-spent').innerText = totalSpent.toLocaleString();
+
+            document.getElementById('info-food').innerText = `$${categoryTotals[0].toLocaleString()}`;
+            document.getElementById('info-learn').innerText = `$${categoryTotals[1].toLocaleString()}`;
+            document.getElementById('info-play').innerText = `$${categoryTotals[2].toLocaleString()}`;
+            document.getElementById('info-other').innerText = `$${categoryTotals[3].toLocaleString()}`;
+
+            document.getElementById('bar-food').style.width = `${totalBudget > 0 ? (categoryTotals[0] / totalBudget) * 100 : 0}%`;
+            document.getElementById('bar-learn').style.width = `${totalBudget > 0 ? (categoryTotals[1] / totalBudget) * 100 : 0}%`;
+            document.getElementById('bar-play').style.width = `${totalBudget > 0 ? (categoryTotals[2] / totalBudget) * 100 : 0}%`;
+            document.getElementById('bar-other').style.width = `${totalBudget > 0 ? (categoryTotals[3] / totalBudget) * 100 : 0}%`;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('budgetPieChart').getContext('2d');
+            pieChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: ['飲食費', '學習教育', '娛樂休閒', '其他雜支'],
+                    datasets: [{
+                        data: categoryTotals,
+                        backgroundColor: ['#ff9f43', '#4361ee', '#f72585', '#6c757d']
+                    }]
+                },
+                options: { responsive: true }
+            });
+        }
+
+        function updateBudgetSettings() {
+            const inputBudget = parseInt(document.getElementById('setting-total-budget').value);
+            if (isNaN(inputBudget) || inputBudget <= 0) {
+                alert("請輸入有效的預算金額！");
+                return;
+            }
+            totalBudget = inputBudget;
+            renderUI();
+            if (pieChart) pieChart.update();
+            alert(`成功！已將您的每月總預算額度重新設定為 $${totalBudget.toLocaleString()} 元。`);
+        }
+
+        function addNewExpense() {
+            const title = document.getElementById('ins-title').value;
+            const amount = parseInt(document.getElementById('ins-amount').value);
+            const category = document.getElementById('ins-category').value;
+
+            if (!title || isNaN(amount) || amount <= 0) {
+                alert("請填寫正確的項目名稱與金額！");
+                return;
+            }
+
+            if (amount > remainingBudget) {
+                alert(`⚠️ 系統提示：此筆開銷 $${amount} 已超出您的剩餘預算 $${remainingBudget}！`);
+                return;
+            }
+
+            const item = {
+                id: Date.now(),
+                date: new Date().toISOString().split('T')[0],
+                title: title,
+                category: category,
+                amount: amount
+            };
+
+            expenseList.unshift(item);
+            totalSpent += amount;
+
+            if (category === "飲食費") categoryTotals[0] += amount;
+            else if (category === "學習教育") categoryTotals[1] += amount;
+            else if (category === "娛樂休閒") categoryTotals[2] += amount;
+            else categoryTotals[3] += amount;
+
+            refreshTable();
+            renderUI();
+            pieChart.update();
+
+            document.getElementById('ins-title').value = '';
+            document.getElementById('ins-amount').value = '';
+        }
+
+        function deleteExpense(id) {
+            const index = expenseList.findIndex(item => item.id === id);
+            if (index === -1) return;
+
+            const deletedItem = expenseList[index];
+            totalSpent -= deletedItem.amount;
+            if (deletedItem.category === "飲食費") categoryTotals[0] -= deletedItem.amount;
+            else if (deletedItem.category === "學習教育") categoryTotals[1] -= deletedItem.amount;
+            else if (deletedItem.category === "娛樂休閒") categoryTotals[2] -= deletedItem.amount;
+            else categoryTotals[3] -= deletedItem.amount;
+
+            expenseList.splice(index, 1);
+
+            refreshTable();
+            renderUI();
+            pieChart.update();
+        }
+
+        function refreshTable() {
+            const tbody = document.getElementById('expense-table-body');
+            tbody.innerHTML = '';
+
+            expenseList.forEach(item => {
+                let tagClass = "cat-other";
+                if (item.category === "飲食費") tagClass = "cat-food";
+                else if (item.category === "學習教育") tagClass = "cat-learn";
+                else if (item.category === "娛樂休閒") tagClass = "cat-play";
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${item.date}</td>
+                    <td>${item.title}</td>
+                    <td><span class="cat-tag ${tagClass}">${item.category}</span></td>
+                    <td style="font-weight:bold;">$${item.amount.toLocaleString()}</td>
+                    <td><button class="btn-delete" onclick="deleteExpense(${item.id})">❌ 刪除</button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+    </script>
+</body>
+</html>
